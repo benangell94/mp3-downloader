@@ -1,27 +1,30 @@
 #!/usr/bin/env python3
 """
-Download YouTube videos as MP3 files into your Downloads folder.
+Download YouTube videos as MP3 files into your Downloads folder,
+then add album artwork to them.
 
 Requirements:
-    pip install yt-dlp
+    pip install yt-dlp mutagen
+    album_art.py saved in the same folder as this script
     ffmpeg must be installed and on your PATH
         - macOS:   brew install ffmpeg
         - Windows: winget install ffmpeg   (or download from ffmpeg.org)
         - Linux:   sudo apt install ffmpeg
 
 Usage:
-    python yt_to_mp3.py "https://www.youtube.com/watch?v=XXXXXXXX"
-    python yt_to_mp3.py "URL1" "URL2" "URL3"
+    python yt_to_mp3.py
 """
 
 import sys
-import os
 from pathlib import Path
 
 try:
     import yt_dlp
-except ImportError:
-    print("Missing dependency. Install it with:\n    pip install yt-dlp")
+    from album_art import add_artwork
+except ImportError as e:
+    print(f"Missing dependency: {e.name}")
+    print("Run:  py -m pip install yt-dlp mutagen")
+    print("and keep album_art.py in the same folder as this script.")
     sys.exit(1)
 
 
@@ -52,9 +55,18 @@ def download_as_mp3(urls, output_dir: Path, bitrate: str = "192"):
         for url in urls:
             print(f"\nDownloading: {url}")
             try:
-                ydl.download([url])
+                info = ydl.extract_info(url, download=True)
             except Exception as e:
                 print(f"Failed to download {url}: {e}")
+                continue
+
+            # A playlist link gives several entries, a video link just one
+            for entry in info.get("entries") or [info]:
+                for item in (entry or {}).get("requested_downloads", []):
+                    try:
+                        add_artwork(item["filepath"])
+                    except Exception as e:
+                        print(f"Downloaded, but couldn't add artwork: {e}")
 
 
 def main():
